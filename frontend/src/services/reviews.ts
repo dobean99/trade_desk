@@ -1,4 +1,4 @@
-import { apiClient, authHeaders } from "./api";
+import { apiClient } from "./api";
 
 export type ReviewBreakdownItem = {
   label: string;
@@ -51,16 +51,16 @@ export type ReviewUpdatePayload = {
 };
 
 export const reviewsApi = {
-  async getCurrentReview(token: string) {
-    const response = await apiClient.get("/reviews/current", authHeaders(token));
+  async getCurrentReview() {
+    const response = await apiClient.get("/reviews/current");
     return response.data as Review;
   },
-  async updateCurrentReview(token: string, payload: ReviewUpdatePayload) {
-    const response = await apiClient.put("/reviews/current", payload, authHeaders(token));
+  async updateCurrentReview(payload: ReviewUpdatePayload) {
+    const response = await apiClient.put("/reviews/current", payload);
     return response.data as Review;
   },
-  async completeCurrentReview(token: string) {
-    const response = await apiClient.post("/reviews/current/complete", undefined, authHeaders(token));
+  async completeCurrentReview() {
+    const response = await apiClient.post("/reviews/current/complete");
     return response.data as Review;
   }
 };

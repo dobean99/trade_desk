@@ -113,7 +113,16 @@ class TradeFilterParams(BaseModel):
     symbol: str | None = None
     status: Literal["open", "closed"] | None = None
     side: Literal["long", "short"] | None = None
-    start_date: str | None = None
-    end_date: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
     limit: int = 20
     offset: int = 0
+
+    @model_validator(mode="after")
+    def normalize_filters(self):
+        if self.symbol is not None:
+            cleaned_symbol = self.symbol.strip().upper()
+            self.symbol = cleaned_symbol or None
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        return self

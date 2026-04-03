@@ -50,3 +50,39 @@ async def test_trade_rejects_invalid_setup_taxonomy(client, trade_payload):
     response = await client.post("/api/trades", json=trade_payload, headers=headers)
 
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_list_trades_supports_side_date_filters_and_pagination(client, trade_payload):
+    headers = await create_user_and_token(client)
+
+    first_trade = {
+        **trade_payload,
+        "symbol": "AAPL",
+        "side": "long",
+        "entry_date": "2026-03-01",
+        "exit_date": "2026-03-05",
+    }
+    second_trade = {
+        **trade_payload,
+        "symbol": "TSLA",
+        "side": "short",
+        "entry_date": "2026-03-12",
+        "exit_date": "2026-03-15",
+    }
+
+    await client.post("/api/trades", json=first_trade, headers=headers)
+    await client.post("/api/trades", json=second_trade, headers=headers)
+
+    response = await client.get(
+        "/api/trades",
+        params={"side": "short", "start_date": "2026-03-10", "limit": 1, "offset": 0},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 1
+    assert payload["limit"] == 1
+    assert payload["offset"] == 0
+    assert [item["symbol"] for item in payload["items"]] == ["TSLA"]

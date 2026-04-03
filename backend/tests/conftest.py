@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 os.environ["APP_DATABASE_URL"] = "sqlite+aiosqlite:///./test.db"
 os.environ["APP_SECRET_KEY"] = "test-secret"
+os.environ["APP_ENVIRONMENT"] = "test"
 
 from app.core.config import get_settings
 

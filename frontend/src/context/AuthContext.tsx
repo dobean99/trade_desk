@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { authApi } from "../services/auth";
+import { clearStoredAccessToken, getStoredAccessToken, registerUnauthorizedHandler, storeAccessToken } from "../services/api";
 
 type User = {
   id: number;
@@ -16,14 +17,23 @@ type AuthContextValue = {
   logout: () => void;
 };
 
-const TOKEN_KEY = "tradedesk_token";
-
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState<string | null>(() => getStoredAccessToken());
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const logout = () => {
+    clearStoredAccessToken();
+    setToken(null);
+    setUser(null);
+  };
+
+  useEffect(() => {
+    registerUnauthorizedHandler(logout);
+    return () => registerUnauthorizedHandler(null);
+  });
 
   useEffect(() => {
     const boot = async () => {
@@ -32,11 +42,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       try {
-        const me = await authApi.me(token);
+        const me = await authApi.me();
         setUser(me);
       } catch {
-        localStorage.removeItem(TOKEN_KEY);
-        setToken(null);
+        logout();
       } finally {
         setLoading(false);
       }
@@ -46,21 +55,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const response = await authApi.login(email, password);
-    localStorage.setItem(TOKEN_KEY, response.access_token);
+    storeAccessToken(response.access_token);
     setToken(response.access_token);
-    const me = await authApi.me(response.access_token);
+    const me = await authApi.me();
     setUser(me);
   };
 
   const signup = async (email: string, password: string) => {
     await authApi.signup(email, password);
     await login(email, password);
-  };
-
-  const logout = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    setToken(null);
-    setUser(null);
   };
 
   return (
@@ -77,4 +80,3 @@ export function useAuth() {
   }
   return context;
 }
-

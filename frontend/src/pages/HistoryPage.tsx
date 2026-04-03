@@ -22,7 +22,7 @@ export function HistoryPage() {
     setError("");
     setHistory(null);
     void dashboardApi
-      .getHistory(token, month)
+      .getHistory(month)
       .then((response) => {
         setHistory(response);
         setSelectedDate(response.days[response.days.length - 1]?.date ?? null);

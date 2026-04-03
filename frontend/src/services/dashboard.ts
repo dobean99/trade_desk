@@ -1,4 +1,4 @@
-import { apiClient, authHeaders } from "./api";
+import { apiClient } from "./api";
 
 export type PerformancePoint = {
   date: string;
@@ -66,13 +66,12 @@ export type TradingHistoryStats = {
 };
 
 export const dashboardApi = {
-  async getStats(token: string) {
-    const response = await apiClient.get("/dashboard/stats", authHeaders(token));
+  async getStats() {
+    const response = await apiClient.get("/dashboard/stats");
     return response.data as DashboardStats;
   },
-  async getHistory(token: string, month: string) {
+  async getHistory(month: string) {
     const response = await apiClient.get("/dashboard/history", {
-      ...authHeaders(token),
       params: { month }
     });
     return response.data as TradingHistoryStats;

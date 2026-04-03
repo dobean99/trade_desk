@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -10,34 +10,12 @@ from app.services.trade import TradeService
 router = APIRouter()
 
 
-def normalize_query(value: str | None) -> str | None:
-    if value is None:
-        return None
-    cleaned = value.strip()
-    return cleaned or None
-
-
 @router.get("", response_model=TradeListResponse)
 async def list_trades(
-    symbol: str | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
-    side: str | None = Query(default=None),
-    start_date: str | None = Query(default=None),
-    end_date: str | None = Query(default=None),
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    filters: TradeFilterParams = Depends(),
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> TradeListResponse:
-    filters = TradeFilterParams(
-        symbol=normalize_query(symbol),
-        status=normalize_query(status_filter),
-        side=normalize_query(side),
-        start_date=normalize_query(start_date),
-        end_date=normalize_query(end_date),
-        limit=limit,
-        offset=offset,
-    )
     return await TradeService(session).list_trades(current_user.id, filters)
 
 

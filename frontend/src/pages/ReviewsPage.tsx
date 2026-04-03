@@ -23,7 +23,7 @@ export function ReviewsPage() {
     if (!token) return;
     setError("");
     void reviewsApi
-      .getCurrentReview(token)
+      .getCurrentReview()
       .then((data) => {
         setReview(data);
         setNotes({
@@ -42,7 +42,7 @@ export function ReviewsPage() {
     setIsSaving(true);
     setError("");
     try {
-      const updated = await reviewsApi.updateCurrentReview(token, notes);
+      const updated = await reviewsApi.updateCurrentReview(notes);
       setReview(updated);
     } catch {
       setError("Could not save review notes.");
@@ -56,7 +56,7 @@ export function ReviewsPage() {
     setIsSaving(true);
     setError("");
     try {
-      const updated = await reviewsApi.completeCurrentReview(token);
+      const updated = await reviewsApi.completeCurrentReview();
       setReview(updated);
     } catch {
       setError("Could not complete this review.");

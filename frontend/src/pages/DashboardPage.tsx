@@ -17,7 +17,7 @@ export function DashboardPage() {
     if (!token) return;
     setError("");
     void dashboardApi
-      .getStats(token)
+      .getStats()
       .then(setStats)
       .catch(() => setError("Unable to load dashboard data right now."));
   }, [token]);
@@ -28,7 +28,7 @@ export function DashboardPage() {
     setSendingEmail(true);
     setEmailStatus("");
     try {
-      const response = await notificationsApi.queueWelcomeEmail(token);
+      const response = await notificationsApi.queueWelcomeEmail();
       setEmailStatus(response.message);
     } catch {
       setEmailStatus("Unable to queue the welcome email right now.");
