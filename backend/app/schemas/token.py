@@ -8,4 +8,3 @@ class TokenResponse(BaseModel):
 
 class TokenPayload(BaseModel):
     sub: str
-

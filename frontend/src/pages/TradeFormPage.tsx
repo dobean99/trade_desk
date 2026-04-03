@@ -64,7 +64,7 @@ export function TradeFormPage() {
 
     setIsLoading(true);
     void tradesApi
-      .getTrade(token, Number(id))
+      .getTrade(Number(id))
       .then((trade) =>
         setForm({
           symbol: trade.symbol,
@@ -99,9 +99,9 @@ export function TradeFormPage() {
 
     try {
       if (id) {
-        await tradesApi.updateTrade(token, Number(id), form);
+        await tradesApi.updateTrade(Number(id), form);
       } else {
-        await tradesApi.createTrade(token, form);
+        await tradesApi.createTrade(form);
       }
       navigate("/trades");
     } catch {

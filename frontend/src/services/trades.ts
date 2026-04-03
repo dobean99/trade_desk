@@ -1,4 +1,4 @@
-import { apiClient, authHeaders } from "./api";
+import { apiClient } from "./api";
 
 export type Trade = {
   id: number;
@@ -31,27 +31,36 @@ export type TradePayload = {
   notes: string;
 };
 
+export type TradeListFilters = {
+  symbol?: string;
+  status?: string;
+  side?: string;
+  start_date?: string;
+  end_date?: string;
+  limit?: number;
+  offset?: number;
+};
+
 export const tradesApi = {
-  async listTrades(token: string, filters: { status?: string; symbol?: string }) {
+  async listTrades(filters: TradeListFilters) {
     const response = await apiClient.get("/trades", {
-      ...authHeaders(token),
       params: filters
     });
     return response.data as { items: Trade[]; total: number; limit: number; offset: number };
   },
-  async createTrade(token: string, payload: TradePayload) {
-    const response = await apiClient.post("/trades", payload, authHeaders(token));
+  async createTrade(payload: TradePayload) {
+    const response = await apiClient.post("/trades", payload);
     return response.data as Trade;
   },
-  async getTrade(token: string, tradeId: number) {
-    const response = await apiClient.get(`/trades/${tradeId}`, authHeaders(token));
+  async getTrade(tradeId: number) {
+    const response = await apiClient.get(`/trades/${tradeId}`);
     return response.data as Trade;
   },
-  async updateTrade(token: string, tradeId: number, payload: TradePayload) {
-    const response = await apiClient.put(`/trades/${tradeId}`, payload, authHeaders(token));
+  async updateTrade(tradeId: number, payload: TradePayload) {
+    const response = await apiClient.put(`/trades/${tradeId}`, payload);
     return response.data as Trade;
   },
-  async deleteTrade(token: string, tradeId: number) {
-    await apiClient.delete(`/trades/${tradeId}`, authHeaders(token));
+  async deleteTrade(tradeId: number) {
+    await apiClient.delete(`/trades/${tradeId}`);
   }
 };

@@ -1,4 +1,4 @@
-import { apiClient, authHeaders } from "./api";
+import { apiClient } from "./api";
 
 export type QueuedJobResponse = {
   task_id: string;
@@ -7,8 +7,8 @@ export type QueuedJobResponse = {
 };
 
 export const notificationsApi = {
-  async queueWelcomeEmail(token: string) {
-    const response = await apiClient.post("/notifications/welcome-email", undefined, authHeaders(token));
+  async queueWelcomeEmail() {
+    const response = await apiClient.post("/notifications/welcome-email");
     return response.data as QueuedJobResponse;
   }
 };

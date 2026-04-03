@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from datetime import date
-
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,9 +33,9 @@ class TradeRepository:
         if filters.side:
             clauses.append(Trade.side == filters.side)
         if filters.start_date:
-            clauses.append(Trade.entry_date >= date.fromisoformat(filters.start_date))
+            clauses.append(Trade.entry_date >= filters.start_date)
         if filters.end_date:
-            clauses.append(Trade.entry_date <= date.fromisoformat(filters.end_date))
+            clauses.append(Trade.entry_date <= filters.end_date)
 
         query = select(Trade).where(and_(*clauses)).order_by(Trade.entry_date.desc(), Trade.id.desc())
         total_query = select(func.count()).select_from(Trade).where(and_(*clauses))

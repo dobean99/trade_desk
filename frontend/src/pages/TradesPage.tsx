@@ -5,23 +5,48 @@ import { exportsApi } from "../services/exports";
 import { formatCurrency } from "../services/format";
 import { tradesApi, type Trade } from "../services/trades";
 
+type TradeFilterState = {
+  symbol: string;
+  status: string;
+  side: string;
+  start_date: string;
+  end_date: string;
+};
+
+const defaultFilters: TradeFilterState = {
+  symbol: "",
+  status: "",
+  side: "",
+  start_date: "",
+  end_date: ""
+};
+
+const PAGE_SIZE = 10;
+
 export function TradesPage() {
   const { token } = useAuth();
   const [trades, setTrades] = useState<Trade[]>([]);
-  const [status, setStatus] = useState("");
-  const [symbol, setSymbol] = useState("");
+  const [filters, setFilters] = useState<TradeFilterState>(defaultFilters);
+  const [appliedFilters, setAppliedFilters] = useState<TradeFilterState>(defaultFilters);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingTradeId, setDeletingTradeId] = useState<number | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  const loadTrades = async () => {
+  const loadTrades = async (nextFilters = appliedFilters, nextPage = page) => {
     if (!token) return;
     setIsLoading(true);
     setError("");
     try {
-      const response = await tradesApi.listTrades(token, { status, symbol });
+      const response = await tradesApi.listTrades({
+        ...serializeTradeFilters(nextFilters),
+        limit: PAGE_SIZE,
+        offset: (nextPage - 1) * PAGE_SIZE
+      });
       setTrades(response.items);
+      setTotal(response.total);
     } catch {
       setError("Could not load trades right now.");
     } finally {
@@ -34,7 +59,7 @@ export function TradesPage() {
 
     try {
       setIsExporting(true);
-      const blob = await exportsApi.exportTradesCsv(token, { status, symbol });
+      const blob = await exportsApi.exportTradesCsv(serializeTradeFilters(appliedFilters));
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -49,8 +74,8 @@ export function TradesPage() {
   };
 
   useEffect(() => {
-    void loadTrades();
-  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+    void loadTrades(appliedFilters, page);
+  }, [token, appliedFilters, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDelete = async (tradeId: number) => {
     if (!token) return;
@@ -58,8 +83,12 @@ export function TradesPage() {
     if (!confirmed) return;
     try {
       setDeletingTradeId(tradeId);
-      await tradesApi.deleteTrade(token, tradeId);
-      await loadTrades();
+      await tradesApi.deleteTrade(tradeId);
+      if (trades.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        await loadTrades(appliedFilters, page);
+      }
     } catch {
       setError("Could not delete this trade.");
     } finally {
@@ -67,7 +96,21 @@ export function TradesPage() {
     }
   };
 
-  const normalizedSymbol = symbol.trim().toUpperCase();
+  const handleApplyFilters = () => {
+    setPage(1);
+    setAppliedFilters({
+      ...filters,
+      symbol: filters.symbol.trim().toUpperCase()
+    });
+  };
+
+  const handleClearFilters = () => {
+    setFilters(defaultFilters);
+    setAppliedFilters(defaultFilters);
+    setPage(1);
+  };
+
+  const normalizedSymbol = appliedFilters.symbol.trim().toUpperCase();
   const closedTrades = trades.filter((trade) => trade.status === "closed");
   const openTrades = trades.length - closedTrades.length;
   const totalNetPnl = closedTrades.reduce((total, trade) => total + getTradeNetPnl(trade), 0);
@@ -75,6 +118,9 @@ export function TradesPage() {
     closedTrades.length === 0
       ? 0
       : Math.round((closedTrades.filter((trade) => getTradeNetPnl(trade) > 0).length / closedTrades.length) * 100);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const visibleRangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const visibleRangeEnd = total === 0 ? 0 : Math.min(page * PAGE_SIZE, total);
 
   return (
     <div className="trades-page">
@@ -123,28 +169,62 @@ export function TradesPage() {
             </div>
             <div className="active-filters">
               <span className="filter-pill">{normalizedSymbol || "All symbols"}</span>
-              <span className="filter-pill">{status || "All trade states"}</span>
+              <span className="filter-pill">{appliedFilters.status || "All trade states"}</span>
+              <span className="filter-pill">{appliedFilters.side || "All sides"}</span>
             </div>
           </div>
           <div className="filters trades-filters">
             <label className="field-shell">
               <span>Symbol</span>
               <input
-                value={symbol}
-                onChange={(e) => setSymbol(e.target.value)}
+                value={filters.symbol}
+                onChange={(e) => setFilters({ ...filters, symbol: e.target.value })}
                 placeholder="AAPL, TSLA, NVDA"
                 aria-label="Filter by symbol"
               />
             </label>
             <label className="field-shell">
               <span>Status</span>
-              <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
+              <select
+                value={filters.status}
+                onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+                aria-label="Filter by status"
+              >
                 <option value="">All statuses</option>
                 <option value="open">Open</option>
                 <option value="closed">Closed</option>
               </select>
             </label>
-            <button onClick={() => void loadTrades()}>{isLoading ? "Refreshing..." : "Apply filters"}</button>
+            <label className="field-shell">
+              <span>Side</span>
+              <select value={filters.side} onChange={(e) => setFilters({ ...filters, side: e.target.value })} aria-label="Filter by side">
+                <option value="">All sides</option>
+                <option value="long">Long</option>
+                <option value="short">Short</option>
+              </select>
+            </label>
+            <label className="field-shell">
+              <span>Start date</span>
+              <input
+                value={filters.start_date}
+                onChange={(e) => setFilters({ ...filters, start_date: e.target.value })}
+                type="date"
+                aria-label="Filter by start date"
+              />
+            </label>
+            <label className="field-shell">
+              <span>End date</span>
+              <input
+                value={filters.end_date}
+                onChange={(e) => setFilters({ ...filters, end_date: e.target.value })}
+                type="date"
+                aria-label="Filter by end date"
+              />
+            </label>
+            <button onClick={handleApplyFilters}>{isLoading ? "Refreshing..." : "Apply filters"}</button>
+            <button type="button" className="text-button" onClick={handleClearFilters}>
+              Clear
+            </button>
           </div>
         </div>
 
@@ -178,79 +258,112 @@ export function TradesPage() {
         ) : null}
 
         {!isLoading && trades.length > 0 ? (
-          <div className="trade-table trade-list">
-            {trades.map((trade) => {
-              const netPnl = getTradeNetPnl(trade);
+          <>
+            <div className="trades-toolbar">
+              <p className="eyebrow">
+                Showing {visibleRangeStart}-{visibleRangeEnd} of {total} trades
+              </p>
+              <div className="hero-actions">
+                <button type="button" className="text-button" onClick={() => setPage(page - 1)} disabled={page === 1}>
+                  Previous
+                </button>
+                <span className="filter-pill">
+                  Page {page} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setPage(page + 1)}
+                  disabled={page >= totalPages}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+            <div className="trade-table trade-list">
+              {trades.map((trade) => {
+                const netPnl = getTradeNetPnl(trade);
 
-              return (
-                <article className="trade-card" key={trade.id}>
-                  <div className="trade-card-main">
-                    <div className="trade-card-header">
-                      <div>
-                        <h2>{trade.symbol}</h2>
-                        <p>{formatSetup(trade.setup) || "No setup tagged"}</p>
-                        {trade.tags.length ? (
-                          <div className="trade-tag-row">
-                            {trade.tags.map((tag) => (
-                              <span className="filter-pill trade-tag-pill" key={`${trade.id}-${tag}`}>
-                                {formatTag(tag)}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
+                return (
+                  <article className="trade-card" key={trade.id}>
+                    <div className="trade-card-main">
+                      <div className="trade-card-header">
+                        <div>
+                          <h2>{trade.symbol}</h2>
+                          <p>{formatSetup(trade.setup) || "No setup tagged"}</p>
+                          {trade.tags.length ? (
+                            <div className="trade-tag-row">
+                              {trade.tags.map((tag) => (
+                                <span className="filter-pill trade-tag-pill" key={`${trade.id}-${tag}`}>
+                                  {formatTag(tag)}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="trade-badges">
+                          <span className={`trade-badge ${trade.status}`}>{trade.status}</span>
+                          <span className={`trade-badge ${trade.side}`}>{trade.side}</span>
+                        </div>
                       </div>
-                      <div className="trade-badges">
-                        <span className={`trade-badge ${trade.status}`}>{trade.status}</span>
-                        <span className={`trade-badge ${trade.side}`}>{trade.side}</span>
+
+                      <div className="trade-metrics">
+                        <div>
+                          <span>Entry</span>
+                          <strong>{formatCurrency(trade.entry_price)}</strong>
+                        </div>
+                        <div>
+                          <span>Exit</span>
+                          <strong>{trade.exit_price ? formatCurrency(trade.exit_price) : "-"}</strong>
+                        </div>
+                        <div>
+                          <span>Quantity</span>
+                          <strong>{trade.quantity}</strong>
+                        </div>
+                        <div>
+                          <span>Net P&amp;L</span>
+                          <strong className={netPnl >= 0 ? "profit-text" : "loss-text"}>{formatCurrency(netPnl)}</strong>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="trade-metrics">
-                      <div>
-                        <span>Entry</span>
-                        <strong>{formatCurrency(trade.entry_price)}</strong>
+                    <div className="trade-card-side">
+                      <div className="trade-meta">
+                        <span>Opened {trade.entry_date}</span>
+                        <span>{trade.exit_date ? `Closed ${trade.exit_date}` : "Still open"}</span>
                       </div>
-                      <div>
-                        <span>Exit</span>
-                        <strong>{trade.exit_price ? formatCurrency(trade.exit_price) : "-"}</strong>
-                      </div>
-                      <div>
-                        <span>Quantity</span>
-                        <strong>{trade.quantity}</strong>
-                      </div>
-                      <div>
-                        <span>Net P&amp;L</span>
-                        <strong className={netPnl >= 0 ? "profit-text" : "loss-text"}>{formatCurrency(netPnl)}</strong>
+                      <div className="actions">
+                        <Link className="text-button" to={`/trades/${trade.id}/edit`}>
+                          Edit
+                        </Link>
+                        <button
+                          className="danger-button"
+                          onClick={() => void handleDelete(trade.id)}
+                          disabled={deletingTradeId === trade.id}
+                        >
+                          {deletingTradeId === trade.id ? "Deleting..." : "Delete"}
+                        </button>
                       </div>
                     </div>
-                  </div>
-
-                  <div className="trade-card-side">
-                    <div className="trade-meta">
-                      <span>Opened {trade.entry_date}</span>
-                      <span>{trade.exit_date ? `Closed ${trade.exit_date}` : "Still open"}</span>
-                    </div>
-                    <div className="actions">
-                      <Link className="text-button" to={`/trades/${trade.id}/edit`}>
-                        Edit
-                      </Link>
-                      <button
-                        className="danger-button"
-                        onClick={() => void handleDelete(trade.id)}
-                        disabled={deletingTradeId === trade.id}
-                      >
-                        {deletingTradeId === trade.id ? "Deleting..." : "Delete"}
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
         ) : null}
       </section>
     </div>
   );
+}
+
+function serializeTradeFilters(filters: TradeFilterState) {
+  return {
+    symbol: filters.symbol || undefined,
+    status: filters.status || undefined,
+    side: filters.side || undefined,
+    start_date: filters.start_date || undefined,
+    end_date: filters.end_date || undefined
+  };
 }
 
 function getTradeNetPnl(trade: Trade) {
