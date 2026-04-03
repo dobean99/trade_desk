@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+node_modules/
+dist/
+coverage/
+.env
+*.tsbuildinfo
+core
+backend/.pytest_cache/
+backend/.coverage
+backend/test.db
+backend/alembic.ini
+frontend/coverage/
+backend/htmlcov/
