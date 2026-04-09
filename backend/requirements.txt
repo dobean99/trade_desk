@@ -6,6 +6,9 @@ email-validator==2.2.0
 fastapi==0.115.6
 httpx==0.28.1
 passlib==1.7.4
+pydantic==2.12.5
+# The build environment cannot resolve pydantic-core from its package index, so install the wheel directly.
+pydantic-core @ https://files.pythonhosted.org/packages/0d/76/941cc9f73529988688a665a5c0ecff1112b3d95ab48f81db5f7606f522d3/pydantic_core-2.41.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
 pydantic-settings==2.8.1
 PyJWT==2.10.1
 pytest==8.3.4
